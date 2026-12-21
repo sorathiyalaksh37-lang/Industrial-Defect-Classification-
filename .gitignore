@@ -1,0 +1,28 @@
+# Downloaded dataset archive
+Dataset/
+
+# Original and processed datasets
+data/raw/
+data/processed/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Model weights
+models/checkpoints/
+models/final/
+
+# Results
+results/
+
+# Environment
+.env
+
+# IDE
+.vscode/
+.DS_Store
