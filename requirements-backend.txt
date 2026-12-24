@@ -1,0 +1,8 @@
+# Backend API & Testing Dependencies (Phase 5 – Step 5.2)
+# Tested with Python 3.13.9 alongside existing requirements.txt ML packages.
+fastapi==0.168.4
+uvicorn==0.58.0
+pydantic==2.14.4
+python-multipart==0.0.37
+httpx==0.29.0
+pytest==9.2.0
