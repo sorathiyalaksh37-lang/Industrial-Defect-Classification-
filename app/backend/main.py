@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.backend.config import BackendSettings, get_settings
@@ -21,6 +22,7 @@ from app.backend.model_manager import ModelManagerError, PatchCoreModelManager
 from app.backend.preprocessing import ImagePreprocessingError
 from app.backend.routes.categories import router as categories_router
 from app.backend.routes.health import router as health_router
+from app.backend.routes.predictions import router as predictions_router
 from app.backend.schemas import ErrorResponse
 from app.backend.serializer import SerializationError
 
@@ -67,8 +69,15 @@ def create_app(
     app.state.memory_bank_manager = bm
     app.state.inference_engine = ie
 
-    # NOTE: CORS middleware is intentionally NOT enabled yet because
-    # BackendSettings does not define an explicit CORS allow-list.
+    # Opt-in CORS only when explicit origins are configured (wildcard '*' is rejected in settings)
+    if cfg.cors_allow_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(cfg.cors_allow_origins),
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_headers=["*"],
+        )
 
     # Centralized exception handlers (never expose tracebacks or local paths)
     @app.exception_handler(HTTPException)
@@ -101,6 +110,7 @@ def create_app(
 
     app.include_router(health_router)
     app.include_router(categories_router)
+    app.include_router(predictions_router)
     return app
 
 

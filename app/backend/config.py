@@ -114,6 +114,22 @@ class BackendSettings(BaseModel):
 
     # API settings
     supported_categories: tuple[str, ...] = SUPPORTED_CATEGORIES
+    cors_allow_origins: tuple[str, ...] = ()
+
+    @field_validator("cors_allow_origins")
+    @classmethod
+    def _validate_cors_origins(cls, origins: tuple[str, ...]) -> tuple[str, ...]:
+        cleaned: list[str] = []
+        for origin in origins:
+            o = origin.strip().rstrip("/")
+            if not o:
+                continue
+            if o == "*":
+                raise ValueError("Wildcard '*' CORS origin is not allowed; specify explicit origins.")
+            if not (o.startswith("http://") or o.startswith("https://")):
+                raise ValueError(f"Invalid CORS origin {origin!r}; must start with http:// or https://")
+            cleaned.append(o)
+        return tuple(cleaned)
 
     @field_validator("allowed_image_extensions")
     @classmethod
@@ -194,6 +210,10 @@ class BackendSettings(BaseModel):
             "allowed_image_extensions": _parse_list(
                 source.get("IDC_ALLOWED_EXTENSIONS"),
                 (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"),
+            ),
+            "cors_allow_origins": _parse_list(
+                source.get("IDC_CORS_ALLOW_ORIGINS"),
+                (),
             ),
         }
 
