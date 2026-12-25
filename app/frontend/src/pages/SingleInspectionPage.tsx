@@ -16,6 +16,7 @@ import { useCategories } from '../hooks/useCategories';
 import { predictImage } from '../api';
 import type { PredictionResponse, CalibrationMethod, PostProcessingMethod } from '../types/api';
 import { ApiError } from '../utils/apiError';
+import { addSingleHistoryEntry } from '../utils/historyStorage';
 
 export function SingleInspectionPage() {
   // Categories data
@@ -83,6 +84,7 @@ export function SingleInspectionPage() {
       // Store result and the image file for visualization
       setPredictionResult(result);
       setResultImage(selectedFile);
+      addSingleHistoryEntry(selectedFile.name, result);
 
       // Scroll to results
       setTimeout(() => {

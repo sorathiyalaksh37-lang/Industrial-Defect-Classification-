@@ -5,22 +5,25 @@
  */
 
 import { useState } from 'react';
-import { Layers, Play, RotateCcw, AlertCircle, Settings } from 'lucide-react';
+import { Layers, Play, RotateCcw, AlertCircle, Settings, X } from 'lucide-react';
 import { BatchImageUpload } from '../components/batch/BatchImageUpload';
 import { BatchProgressTracker } from '../components/batch/BatchProgressTracker';
 import { BatchResultsTable } from '../components/batch/BatchResultsTable';
 import { InspectionConfig } from '../components/inspection/InspectionConfig';
+import { PredictionResult } from '../components/inspection/PredictionResult';
 import { Spinner } from '../components/common/Spinner';
 import { ErrorMessage } from '../components/common/ErrorMessage';
 import { useCategories } from '../hooks/useCategories';
 import { predictBatch } from '../api';
 import type {
+  BatchPredictionItem,
   BatchPredictionResponse,
   CalibrationMethod,
   PostProcessingMethod,
 } from '../types/api';
 import { ApiError } from '../utils/apiError';
 import { API_CONFIG } from '../config/constants';
+import { addBatchHistoryEntries } from '../utils/historyStorage';
 
 export function BatchInspectionPage() {
   // Categories data
@@ -41,6 +44,7 @@ export function BatchInspectionPage() {
 
   // Results state
   const [batchResult, setBatchResult] = useState<BatchPredictionResponse | null>(null);
+  const [selectedItem, setSelectedItem] = useState<BatchPredictionItem | null>(null);
 
   // Configuration panel visibility
   const [showConfig, setShowConfig] = useState(true);
@@ -92,6 +96,7 @@ export function BatchInspectionPage() {
 
       // Store result
       setBatchResult(result);
+      addBatchHistoryEntries(category, result);
 
       // Scroll to results
       setTimeout(() => {
@@ -324,9 +329,41 @@ export function BatchInspectionPage() {
             {/* Results Table */}
             <BatchResultsTable
               results={batchResult.results}
+              onViewDetails={(item) => setSelectedItem(item)}
               onExportCSV={handleExportCSV}
               onExportJSON={handleExportJSON}
             />
+
+            {/* Item Detail Modal */}
+            {selectedItem && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-900">
+                        {selectedItem.filename}
+                      </h3>
+                      <p className="text-xs text-gray-500">Batch inspection item details</p>
+                    </div>
+                    <button
+                      onClick={() => setSelectedItem(null)}
+                      className="p-2 text-gray-500 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors"
+                      aria-label="Close details"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                  {selectedItem.prediction ? (
+                    <PredictionResult result={selectedItem.prediction} />
+                  ) : (
+                    <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800">
+                      <p className="font-semibold mb-1">{selectedItem.error?.error_code || 'ERROR'}</p>
+                      <p>{selectedItem.error?.message || 'Prediction failed for this image.'}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
