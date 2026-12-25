@@ -32,8 +32,8 @@ export function BatchInspectionPage() {
   // Form state
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [category, setCategory] = useState<string>('');
-  const [calibrationMethod, setCalibrationMethod] = useState<CalibrationMethod>('global_pooled_p99');
-  const [postProcessing, setPostProcessing] = useState<PostProcessingMethod>('none');
+  const [calibrationMethod, setCalibrationMethod] = useState<CalibrationMethod>('robust_med_2mad');
+  const [postProcessing, setPostProcessing] = useState<PostProcessingMethod>('cc_min64');
   const [includeHeatmaps, setIncludeHeatmaps] = useState(false); // Default false for batch to reduce response size
   const [includeMasks, setIncludeMasks] = useState(false);
 
@@ -120,8 +120,8 @@ export function BatchInspectionPage() {
   const handleReset = () => {
     setSelectedFiles([]);
     setCategory('');
-    setCalibrationMethod('global_pooled_p99');
-    setPostProcessing('none');
+    setCalibrationMethod('robust_med_2mad');
+    setPostProcessing('cc_min64');
     setIncludeHeatmaps(false);
     setIncludeMasks(false);
     setSubmissionError('');

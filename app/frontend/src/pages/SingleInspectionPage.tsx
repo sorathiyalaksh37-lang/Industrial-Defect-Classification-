@@ -25,8 +25,8 @@ export function SingleInspectionPage() {
   // Form state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [category, setCategory] = useState<string>('');
-  const [calibrationMethod, setCalibrationMethod] = useState<CalibrationMethod>('global_pooled_p99');
-  const [postProcessing, setPostProcessing] = useState<PostProcessingMethod>('none');
+  const [calibrationMethod, setCalibrationMethod] = useState<CalibrationMethod>('robust_med_2mad');
+  const [postProcessing, setPostProcessing] = useState<PostProcessingMethod>('cc_min64');
   const [includeHeatmaps, setIncludeHeatmaps] = useState(true);
   const [includeMasks, setIncludeMasks] = useState(true);
 
@@ -113,8 +113,8 @@ export function SingleInspectionPage() {
   const handleReset = () => {
     setSelectedFile(null);
     setCategory('');
-    setCalibrationMethod('global_pooled_p99');
-    setPostProcessing('none');
+    setCalibrationMethod('robust_med_2mad');
+    setPostProcessing('cc_min64');
     setIncludeHeatmaps(true);
     setIncludeMasks(true);
     setSubmissionError('');

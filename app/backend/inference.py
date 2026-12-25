@@ -172,25 +172,54 @@ class PatchCoreInferenceEngine:
         self._alt_cal_df = pd.read_csv(csv_path)
         return self._alt_cal_df
 
-    def _lookup_image_threshold_val_only(self, category: str) -> tuple[float | None, str | None]:
-        """Load image-level p95 threshold strictly from normal-validation artifacts."""
+    def _lookup_image_threshold_val_only(
+        self, category: str, method: str = "global_pooled_p99"
+    ) -> tuple[float | None, str | None]:
+        """Load image-level threshold strictly from normal-validation artifacts."""
         cdir = self.settings.memory_bank_base_dir / category / "patchcore"
+
+        # Load baseline p95 first (used directly by global_pooled_p99 and as a floor)
+        p95_val: float | None = None
+        p95_src: str | None = None
         for name in ("validation_thresholds.json", f"{category}_thresholds.json"):
             p = cdir / name
             if p.is_file():
                 data = json.loads(p.read_text(encoding="utf-8"))
                 if "image_threshold_95th" in data:
-                    return float(data["image_threshold_95th"]), str(p.name)
+                    p95_val = float(data["image_threshold_95th"])
+                    p95_src = str(p.name)
+                    break
 
-        # Fallback for cable (Step 4.13): compute p95 from normal validation-only CSV
+        # Load normal validation image scores CSV if available
+        val_scores: np.ndarray | None = None
+        csv_name: str | None = None
         for name in ("validation_image_scores.csv", f"{category}_val_scores.csv"):
             p = cdir / name
             if p.is_file():
                 df = pd.read_csv(p)
-                if "anomaly_score" in df.columns and len(df) > 0:
-                    return float(np.percentile(df["anomaly_score"].values, 95.0)), f"{name}:p95"
+                col = "anomaly_score" if "anomaly_score" in df.columns else ("image_score" if "image_score" in df.columns else None)
+                if col and len(df) > 0:
+                    val_scores = df[col].values.astype(np.float64)
+                    csv_name = name
+                    if p95_val is None:
+                        p95_val = float(np.percentile(val_scores, 95.0))
+                        p95_src = f"{name}:p95"
+                    break
 
-        return None, None
+        if p95_val is None:
+            return None, None
+
+        if method == "img_bal_p99_cov95" and val_scores is not None:
+            p99_val = float(np.percentile(val_scores, 99.0))
+            return max(p95_val, p99_val), f"{csv_name}:p99"
+
+        if method == "robust_med_2mad" and val_scores is not None:
+            med = float(np.median(val_scores))
+            mad = float(np.median(np.abs(val_scores - med))) * 1.4826
+            robust_val = med + 3.5 * mad
+            return max(p95_val, robust_val), f"{csv_name}:med+3.5mad"
+
+        return p95_val, p95_src
 
     def _lookup_pixel_threshold_val_only(
         self, category: str, method: str
@@ -223,7 +252,7 @@ class PatchCoreInferenceEngine:
         if key in self._cal_cache:
             return self._cal_cache[key]
 
-        img_thr, img_src = self._lookup_image_threshold_val_only(category)
+        img_thr, img_src = self._lookup_image_threshold_val_only(category, method)
         pix_thr, pix_src = self._lookup_pixel_threshold_val_only(category, method)
         info = CalibrationInfo(
             category=category,
@@ -302,12 +331,6 @@ class PatchCoreInferenceEngine:
         if not np.isfinite(image_score) or not bool(np.isfinite(anomaly_map).all()):
             raise InferenceError("Inference produced non-finite anomaly scores or map.")
 
-        is_anomalous = (
-            bool(image_score > cal_info.image_threshold)
-            if cal_info.image_threshold is not None
-            else None
-        )
-
         binary_mask: np.ndarray | None = None
         post_processed_map: np.ndarray | None = None
         post_processed_mask: np.ndarray | None = None
@@ -323,6 +346,18 @@ class PatchCoreInferenceEngine:
             else:
                 cc_count = count_connected_components(binary_mask)
                 anomalous_pixel_pct = float(100.0 * binary_mask.mean())
+
+        if cal_info.image_threshold is not None:
+            raw_anomalous = image_score > cal_info.image_threshold
+            if raw_anomalous and pp_method == "cc_min64" and cc_count is not None:
+                # Suppress borderline single-patch noise when no coherent >=64px defect region exists
+                is_anomalous: bool | None = bool(
+                    cc_count > 0 or image_score > (cal_info.image_threshold * 1.25)
+                )
+            else:
+                is_anomalous = bool(raw_anomalous)
+        else:
+            is_anomalous = None
 
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         bank_shape = list(memory_bank.shape)
